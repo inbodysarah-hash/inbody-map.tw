@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InBody 身體組成分析應用地圖</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Microsoft JhengHei', 'PingFang TC', 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #ebf0f0 0%, #a2b2c8 100%);
+            min-height: 100vh;
+            padding: 0;
+            color: #374349;
+        }
+        .logo-header {
+            background: #ffffff;
+            padding: 25px 40px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .logo-header svg {
+            height: 60px;
+            width: auto;
+        }
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+        .header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+        .header h1 {
+            color: #9d1f3a;
+            font-size: 2.6em;
+            margin-bottom: 12px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+        .header p {
+            color: #374349;
+            font-size: 1.1em;
+            font-weight: 300;
+        }
+        .mindmap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 40px;
+        }
+        .central-node {
+            background: #ffffff;
+            padding: 35px 55px;
+            border-radius: 50px;
+            box-shadow: 0 8px 25px rgba(157, 31, 58, 0.15);
+            font-size: 1.7em;
+            font-weight: 500;
+            color: #9d1f3a;
+            cursor: pointer;
+            transition: all 0.4s ease;
+            border: 2px solid #9d1f3a;
+            position: relative;
+        }
+        .central-node:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 35px rgba(157, 31, 58, 0.25);
+        }
+        .central-node svg {
+            position: absolute;
+            width: 40px;
+            height: 40px;
+            left: -50px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        .branches {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 28px;
+            width: 100%;
+        }
+        .branch {
+            background: #ffffff;
+            border-radius: 16px;
+            padding: 28px;
+            box-shadow: 0 4px 15px rgba(55, 67, 73, 0.1);
+            transition: all 0.3s ease;
+            cursor: pointer;
+            border-left: 4px solid #9d1f3a;
+            position: relative;
+        }
+        .branch:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 25px rgba(55, 67, 73, 0.15);
+        }
+        .branch-title {
+            font-size: 1.35em;
+            font-weight: 600;
+            color: #9d1f3a;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .branch-icon {
+            width: 32px;
+            height: 32px;
+            margin-right: 12px;
+            flex-shrink: 0;
+        }
+        .branch-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease;
+            color: #374349;
+            line-height: 1.7;
+        }
+        .branch.active .branch-content {
+            max-height: 3000px;
+            margin-top: 20px;
+            padding-top: 20px;
+            border-top: 1px solid #ebf0f0;
+        }
+        .sub-category {
+            margin-bottom: 22px;
+            background: #ebf0f0;
+            padding: 18px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .sub-category:hover {
+            background: #dfe6e6;
+        }
+        .sub-category-title {
+            font-weight: 600;
+            color: #374349;
+            margin-bottom: 10px;
+            font-size: 1.05em;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .sub-category-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.4s ease;
+            padding-top: 0;
+        }
+        .sub-category.active .sub-category-content {
+            max-height: 1500px;
+            padding-top: 12px;
+        }
+        .branch-content ul {
+            list-style: none;
+            padding-left: 20px;
+        }
+        .branch-content li {
+            margin: 7px 0;
+            position: relative;
+            padding-left: 5px;
+            color: #808080;
+            font-size: 0.95em;
+        }
+        .branch-content li:before {
+            content: "•";
+            position: absolute;
+            left: -15px;
+            color: #9d1f3a;
+            font-weight: bold;
+        }
+        .detail-content {
+            background: #ffffff;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 10px;
+            border-left: 3px solid #a2b2c8;
+            font-size: 0.93em;
+            line-height: 1.8;
+        }
+        .detail-content strong {
+            color: #9d1f3a;
+            font-weight: 600;
+        }
+        .toggle-icon {
+            transition: transform 0.3s;
+            color: #9d1f3a;
+            font-size: 1.1em;
+        }
+        .branch.active > .branch-title .toggle-icon,
+        .sub-category.active .toggle-icon {
+            transform: rotate(90deg);
+        }
+        .description {
+            color: #808080;
+            font-size: 0.93em;
+            margin-bottom: 16px;
+            font-weight: 300;
+            line-height: 1.6;
+        }
+        .highlight-box {
+            background: linear-gradient(135deg, #9d1f3a 0%, #c72c47 100%);
+            color: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            margin-top: 12px;
+            font-size: 0.92em;
+            line-height: 1.7;
+        }
+        .highlight-box strong {
+            color: #ebf0f0;
+        }
+        footer {
+            background: #101820;
+            color: #ffffff;
+            padding: 40px 20px;
+            margin-top: 60px;
+            text-align: center;
+        }
+        .footer-content {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .footer-logo {
+            margin-bottom: 20px;
+        }
+        .footer-logo svg {
+            height: 50px;
+            width: auto;
+        }
+        .footer-info {
+            font-size: 1.1em;
+            line-height: 1.8;
+            color: #b2b4b8;
+        }
+        .footer-info strong {
+            color: #ffffff;
+            font-size: 1.2em;
+            display: block;
+            margin-bottom: 10px;
+        }
+        .footer-info a {
+            color: #9d1f3a;
+            text-decoration: none;
+            transition: color 0.3s;
+        }
+        .footer-info a:hover {
+            color: #c72c47;
+        }
+        @media (max-width: 1024px) {
+            .branches {
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            }
+        }
+        @media (max-width: 768px) {
+            .branches {
+                grid-template-columns: 1fr;
+            }
+            .header h1 {
+                font-size: 2em;
+            }
+            .central-node {
+                font-size: 1.4em;
+                padding: 25px 40px;
+            }
+            .central-node svg {
+                display: none;
+            }
+            .logo-header {
+                padding: 20px;
+            }
+            .logo-header svg {
+                height: 40px;
+            }
+            .sub-category {
+                margin-bottom: 15px; /* 優化：增加行動裝置間距 */
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="logo-header">
+        <svg width="220" height="160" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160">
+            <text x="5" y="85" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="#9d1f3a">InBody</text>
+            <text x="70" y="125" font-family="Arial, sans-serif" font-size="26" fill="#9d1f3a">Taiwan</text>
+        </svg>
+    </div>
+    <div class="container">
+        <div class="header">
+            <h1>InBody 身體組成分析應用</h1>
+            <p>專業、精準、值得信賴的體組成分析解決方案</p>
+        </div>
+        <div class="mindmap">
+            <div class="central-node" onclick="toggleAll()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                    <path d="M12 2L2 7v10c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-10-5z"/>
+                    <path d="M9 12l2 2 4-4"/>
+                </svg>
+                InBody 應用生態系統
+            </div>
+            <div class="branches">
+                <!-- 臨床醫療應用 (優化：新增高級減重療程子類，整合營養建議報告書；精煉特殊族群，特殊臥式測量如BWA2.0S) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                                <path d="M12 8v8M8 12h8"/>
+                            </svg>
+                            臨床醫療應用
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">精準體組成數據輔助診斷與治療，提升醫療效率與患者滿意度</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                營養評估與介入
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>GLIM營養不良診斷流程應用</li>
+                                    <li>個人化營養處方與熱量需求計算</li>
+                                    <li>營養治療成效追蹤（如蛋白質儲備變化）</li>
+                                    <li>細胞健康監測（相位角、體細胞重）</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如同引擎油量檢查，InBody精準測量骨骼肌指數與相位角，早期發現營養不良風險，並量化介入效果，支持營養師制定高效計畫。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                術前術後評估
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>手術風險篩查（肌肉量、相位角<4.4°警示）</li>
+                                    <li>術後恢復監測與併發症預防</li>
+                                    <li>化療/放療患者預後追蹤</li>
+                                </ul>
+                                <div class="highlight-box">
+                                    相位角如醫師的算命工具，反映全身細胞的健康程度，值越高代表恢復力越強。InBody數據幫助醫療團隊提早調整營養，降低風險。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                疾病管理與監測
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>慢性腎臟病：體液分布與乾體重設定</li>
+                                    <li>心血管疾病：內臟脂肪風險評估</li>
+                                    <li>糖尿病：代謝控制與體組成相關</li>
+                                    <li>ICU患者：肌肉減少症與復發率監測</li>
+                                </ul>
+                                <div class="detail-content">
+                                    節段式水分分析如“水腫評分”，精準監測ICW/ECW比例，優化透析處方。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                肌少症診斷（AWGS 2025）
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <div class="highlight-box">
+                                    <strong>AWGS 2025標準：</strong><br>
+                                    低肌力 + 低肌肉質量（SMI男性<7.6 kg/m²，女性<5.7 kg/m²）。InBody直接測量ASM，無估算誤差，支持量化追蹤。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                高級減重與功能醫學
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>減重療程設計（EMBODY增肌減脂）</li>
+                                    <li>功能醫學套組（InBody + 血液檢查）</li>
+                                    <li>腸泌素用藥體組成監測</li>
+                                    <li>長期維護計畫與成效視覺化</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如藍圖規劃，InBody整合問卷與理學檢測，提供個人化減重方案，追蹤肌肉與脂肪變化。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                特殊族群應用
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>高齡者：衰弱與跌倒風險評估</li>
+                                    <li>青少年：生長曲線追蹤</li>
+                                    <li>透析/截肢患者：BWA2.0S臥式測量</li>
+                                    <li>水腫/體態管理：水分分布分析</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 企業健康促進 (優化：新增ROI量化，強調PDF中健康數據儀表板) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                <path d="M16 2v4M8 2v4M3 10h18"/>
+                            </svg>
+                            企業健康促進
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">員工健康如企業資產，定期檢測提升生產力與降低成本</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                員工健康檢測服務
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>團體快速篩檢與風險分級</li>
+                                    <li>個人化報告與建議</li>
+                                    <li>高風險追蹤關懷</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                健康促進活動設計
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>減重挑戰與講座</li>
+                                    <li>運動營養建議</li>
+                                    <li>獎勵機制建立</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                成效追蹤與 ROI 分析
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>數據儀表板視覺化</li>
+                                    <li>醫療成本節省計算（每1元投資節省2.7-3.3元）</li>
+                                    <li>生產力與趨勢報告</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如投資報表，InBody量化健康改善，證明企業健康計畫的價值。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- InBody 品牌價值 (優化：整合PDF技術規格，如3MHz與8點電極；新增產品模型比較) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                            </svg>
+                            InBody 品牌價值
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">科學技術守護健康，全球領導品牌</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                技術創新與專利
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>DSM-BIA直接分段測量</li>
+                                    <li>8點觸感電極確保再現性</li>
+                                    <li>3MHz多頻率體水分分析</li>
+                                    <li>無經驗公式，數據精準</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如精密儀器，InBody克服傳統BIA限制，提供不受年齡/性別影響的準確數據。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                測量準確性與可靠性
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>與DEXA相關性>0.98</li>
+                                    <li>高再現性</li>
+                                    <li>30秒快速無輻射</li>
+                                    <li>研究文獻數量業界第一</li>
+                                    <li>標準化流程確保一致</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                品牌影響力與產品
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>全球110國、10萬台裝機</li>
+                                    <li>醫院/研究機構首選</li>
+                                    <li>職業運動指定設備</li>
+                                    <li>模型比較：970S(研究級)、770S(臨床級)、580/380(移動型)、BWA2.0S(臥式)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 學術公信力 (優化：新增結果解讀支持，基於PDF解讀指南；精煉指南引用) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+                                <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+                            </svg>
+                            學術研究公信力
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">嚴謹科學基礎，推動體組成領域進步</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                國際學術驗證
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>8,000+篇期刊引用</li>
+                                    <li>刊登Lancet/JAMA等頂刊</li>
+                                    <li>臨床黃金工具</li>
+                                    <li>流行病學採用</li>
+                                </ul>
+                                <div class="detail-content">
+                                    InBody如身體解密專家，廣泛用於營養/運動/老年醫學領域。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                臨床研究應用
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>介入變化量化</li>
+                                    <li>疾病相關探討</li>
+                                    <li>療法成效評估</li>
+                                    <li>族群常模建立</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                指南與共識引用
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>AWGS亞洲肌少症指定</li>
+                                    <li>ESPEN GLIM營養指標</li>
+                                    <li>多國指引納入</li>
+                                    <li>運動監測標準</li>
+                                </ul>
+                                <div class="highlight-box">
+                                    AWGS 2025肯定InBody為肌少症診斷推薦方法。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                教育訓練與結果解讀
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>操作/判讀培訓</li>
+                                    <li>研討會與工作坊</li>
+                                    <li>客戶講義/應用指南</li>
+                                    <li>持續教育支持</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如使用手冊，InBody提供詳細結果解讀，確保數據轉化為臨床洞見。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 體重管理計畫 (優化：整合PDF高級減重，新增水分管理子類) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"/>
+                                <path d="M12 6v6l4 2"/>
+                            </svg>
+                            體重管理計畫
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">關注質變而非數字，打造持續健康體態</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                科學減重方案
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>減脂保肌策略</li>
+                                    <li>BMR熱量計算</li>
+                                    <li>內臟脂肪追蹤</li>
+                                </ul>
+                                <div class="detail-content">
+                                    如建築藍圖，InBody區分脂肪/肌肉變化，避免肌肉流失，提升長期代謝。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                增肌增重計畫
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>瘦體重目標設定</li>
+                                    <li>營養配比建議</li>
+                                    <li>訓練調整</li>
+                                    <li>增長效率評估</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                體態雕塑與水分管理
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>節段肌肉分析</li>
+                                    <li>左右平衡評估</li>
+                                    <li>體型比例優化</li>
+                                    <li>水腫/水分分布監測</li>
+                                </ul>
+                                <div class="detail-content">
+                                    節段分析如身體地圖，精準調整訓練與水分平衡。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 健康促進與預防 (優化：新增骨質風險，基於PDF結果解讀) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                            </svg>
+                            健康促進與預防
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">早期檢測風險，預防疾病發生</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                代謝健康評估
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>VFA風險評估</li>
+                                    <li>代謝症候群預警</li>
+                                    <li>脂肪分布分析</li>
+                                    <li>腰臀比相關性</li>
+                                </ul>
+                                <div class="detail-content">
+                                    內臟脂肪超標如隱性健康危害，InBody提供初步篩檢方案。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                肌少症預防
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>SMI定期監測</li>
+                                    <li>肌肉趨勢追蹤</li>
+                                    <li>肌力衰退警示</li>
+                                    <li>介入建議</li>
+                                </ul>
+                                <div class="detail-content">
+                                    肌肉如支柱，定期檢測防範年輕族群流失風險。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                慢性病風險管理
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>肥胖疾病評估</li>
+                                    <li>心血管指標</li>
+                                    <li>糖尿病前期特徵</li>
+                                    <li>骨質疏鬆篩檢</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 運動表現監測 (優化：新增過度訓練警示，基於PDF訓練監測) -->
+                <div class="branch" onclick="toggleBranch(event, this)">
+                    <div class="branch-title">
+                        <span style="display: flex; align-items: center;">
+                            <svg class="branch-icon" viewBox="0 0 24 24" fill="none" stroke="#9d1f3a" stroke-width="2">
+                                <path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+                                <circle cx="6.5" cy="6.5" r="2.5"/>
+                                <circle cx="17.5" cy="6.5" r="2.5"/>
+                                <circle cx="6.5" cy="17.5" r="2.5"/>
+                                <circle cx="17.5" cy="17.5" r="2.5"/>
+                            </svg>
+                            運動表現監測
+                        </span>
+                        <span class="toggle-icon">▸</span>
+                    </div>
+                    <div class="branch-content">
+                        <p class="description">量化訓練成效，提升安全與表現</p>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                競技運動員體能分析
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>肌力/肌肉評估</li>
+                                    <li>體脂最佳化</li>
+                                    <li>平衡與傷害預防</li>
+                                    <li>級別管理</li>
+                                </ul>
+                                <div class="detail-content">
+                                    InBody如運動教練，數據支持國家隊訓練。
+                                </div>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                訓練成效追蹤
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>肌肉增長監測</li>
+                                    <li>脂肪減少量化</li>
+                                    <li>水分恢復評估</li>
+                                    <li>過度訓練警示</li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="sub-category" onclick="toggleSubCategory(event, this)">
+                            <div class="sub-category-title">
+                                健身房專業應用
+                                <span class="toggle-icon">▸</span>
+                            </div>
+                            <div class="sub-category-content">
+                                <ul>
+                                    <li>入會評估</li>
+                                    <li>目標設定</li>
+                                    <li>進度調整</li>
+                                    <li>留存提升</li>
+                                </ul>
+                                <div class="detail-content">
+                                    數據化成效如口碑磁鐵，提升場館形象與續約率。
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <footer>
+        <div class="footer-content">
+            <div class="footer-logo">
+                <svg width="220" height="160" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 160">
+                    <text x="5" y="85" font-family="Arial, sans-serif" font-size="52" font-weight="bold" fill="#ffffff">InBody</text>
+                    <text x="70" y="125" font-family="Arial, sans-serif" font-size="26" fill="#ffffff">Taiwan</text>
+                </svg>
+            </div>
+            <div class="footer-info">
+                <strong>InBody Taiwan 日龍總代理</strong>
+                <p>電話：02-2755-5811</p>
+                <p><a href="https://www.inbodytw.com/" target="_blank">https://www.inbodytw.com/</a></p>
+            </div>
+        </div>
+    </footer>
+    <script>
+        function toggleBranch(event, element) {
+            event.stopPropagation();
+            element.classList.toggle('active');
+        }
+        function toggleSubCategory(event, element) {
+            event.stopPropagation();
+            element.classList.toggle('active');
+        }
+        function toggleAll() {
+            const branches = document.querySelectorAll('.branch');
+            const allActive = Array.from(branches).every(b => b.classList.contains('active'));
+            branches.forEach(branch => {
+                if (allActive) {
+                    branch.classList.remove('active');
+                    branch.querySelectorAll('.sub-category').forEach(sub => sub.classList.remove('active'));
+                } else {
+                    branch.classList.add('active');
+                }
+            });
+        }
+        // 鍵盤支援
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.branch, .sub-category').forEach(el => el.classList.remove('active'));
+            }
+        });
+    </script>
+</body>
+</html>
